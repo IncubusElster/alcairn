@@ -6,8 +6,12 @@
   "runlevels": {
     "sysinit": ["devfs", "udev", "udev-trigger", "udev-settle"],
     "boot": ["modules", "fsck", "root", "localmount"],
-    "default": ["udev-postmount", "cgroups"],
+    "default": ["udev-postmount", "cgroups", "dbus"],
     "shutdown": ["mount-ro", "killprocs"]
+  },
+  "deployment_runlevels": {
+    "boot": ["apk-ostree-finalize"],
+    "default": ["crond", "apk-ostreed"]
   },
   "optional_runlevels": {
     "sysinit": ["dmesg"],

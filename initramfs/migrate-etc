@@ -48,11 +48,12 @@ def migrate(root, stateroot, deployment):
         upper = trusted_dir(legacy / "upper")
         # Character-device whiteouts, opaque directories, ACLs, ownership and
         # hardlinks must survive. Mount a disposable copy to preserve rollback.
-        work = Path(tempfile.mkdtemp(dir=checkout, prefix=".migrate-etc-"))
+        work = Path(tempfile.mkdtemp(dir=state, prefix=".migrate-etc-"))
         merged = work / "merged"
         try:
-            for path in (etc,work):
-                if any(c in str(path) for c in "\\,:\n"): raise ValueError("Unsupported overlay path")
+            for path in (etc, work):
+                if any(c in str(path) for c in "\\,:\n"):
+                    raise ValueError("Unsupported overlay path")
             merged, replacement = work / "merged", work / "replacement"
             merged.mkdir()
             (work / "work").mkdir()
@@ -66,11 +67,25 @@ def migrate(root, stateroot, deployment):
                 subprocess.run(["rsync", "-aHAX", "--numeric-ids", str(merged)+"/", replacement], check=True)
             finally:
                 subprocess.run(["umount", merged], check=True)
-            with (replacement / marker).open("x") as flag:
-                flag.write("1\n")
+            if os.path.lexists(replacement / marker):
+                raise ValueError("The legacy overlay contains the migration marker")
+            # OSTree protects the deployment directory with FS_IMMUTABLE_FL.
+            # Keep it protected and reconcile only its writable etc directory.
+            # Until the last rename, boot and offline tools still mount the
+            # original upper over this lower. Each copied value is already
+            # visible there, and removed entries still have legacy whiteouts.
+            subprocess.run(["rsync", "-aHAX", "--numeric-ids", "--delete-delay",
+                            str(replacement) + "/", etc], check=True)
             os.sync()
-            subprocess.run(["mv", "--exchange", "--no-copy", "-T", replacement, etc], check=True)
-            os.sync()
+            with tempfile.NamedTemporaryFile(dir=state, delete=False) as flag:
+                flag.write(b"1\n")
+                flag.flush()
+                os.fsync(flag.fileno())
+            try:
+                os.replace(flag.name, etc / marker)
+                os.sync()
+            finally:
+                Path(flag.name).unlink(missing_ok=True)
         finally:
             if not os.path.ismount(merged):
                 shutil.rmtree(work)

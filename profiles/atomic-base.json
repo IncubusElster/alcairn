@@ -2,7 +2,7 @@
   "alpine_series": "3.25",
   "bootstrap": ["alpine-base"],
   "system": ["e2fsprogs", "kmod", "util-linux", "eudev", "eudev-openrc", "udev-init-scripts-openrc"],
-  "deployment": ["apk-ostree", "apk-ostree-oci"],
+  "deployment": ["alcairn-atomic-init", "apk-ostree", "apk-ostree-oci"],
   "runlevels": {
     "sysinit": ["devfs", "udev", "udev-trigger", "udev-settle"],
     "boot": ["modules", "fsck", "root", "localmount"],
